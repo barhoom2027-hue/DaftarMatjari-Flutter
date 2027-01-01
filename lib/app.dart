@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart';
+import 'package:flutter/services.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'core/theme/app_theme.dart';
 import 'data/local_database.dart';
 
@@ -25,13 +27,13 @@ class _HomeScreenState extends State<HomeScreen> {
       ModuleScreen(key:ValueKey('e$revision'),kind:ModuleKind.entries,onChanged:refresh),
       const SettingsScreen(),
     ];
-    return Directionality(textDirection:ui.TextDirection.rtl,child:Scaffold(body:SafeArea(child:IndexedStack(index:index,children:pages)),bottomNavigationBar:NavigationBar(selectedIndex:index,onDestinationSelected:(v)=>setState(()=>index=v),destinations:const [
+    return PopScope(canPop:false,onPopInvokedWithResult:(didPop,result) async { if(didPop||!mounted)return; if(index!=0){setState(()=>index=0);return;} final shouldExit=await showDialog<bool>(context:context,builder:(dialogContext)=>AlertDialog(title:const Text('تأكيد الخروج'),content:const Text('هل تريد الخروج من تطبيق دفتر متجري؟'),actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(dialogContext,true),child:const Text('خروج'))])); if(shouldExit==true){SystemNavigator.pop();}},child:Directionality(textDirection:ui.TextDirection.rtl,child:Scaffold(body:SafeArea(child:IndexedStack(index:index,children:pages)),bottomNavigationBar:NavigationBar(selectedIndex:index,onDestinationSelected:(v)=>setState(()=>index=v),destinations:const [
       NavigationDestination(icon:Icon(Icons.dashboard_outlined),selectedIcon:Icon(Icons.dashboard),label:'الرئيسية'),
       NavigationDestination(icon:Icon(Icons.people_outline),selectedIcon:Icon(Icons.people),label:'الأطراف'),
       NavigationDestination(icon:Icon(Icons.inventory_2_outlined),selectedIcon:Icon(Icons.inventory_2),label:'المخزون'),
       NavigationDestination(icon:Icon(Icons.receipt_long_outlined),selectedIcon:Icon(Icons.receipt_long),label:'العمليات'),
       NavigationDestination(icon:Icon(Icons.settings_outlined),selectedIcon:Icon(Icons.settings),label:'الإعدادات'),
-    ])));
+    ]))));
   }
 }
 class DashboardScreen extends StatelessWidget {
@@ -75,20 +77,20 @@ class _ModuleScreenState extends State<ModuleScreen> {
   Future<void> add() async {if(widget.kind==ModuleKind.contacts){await addContact();}else if(widget.kind==ModuleKind.products){await addProduct();}else{await addEntry();}}
   Future<void> addContact() async {
     final name=TextEditingController(),phone=TextEditingController(),note=TextEditingController();
-    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(suppliers?'إضافة مورد':'إضافة عميل'),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:name,autofocus:true,decoration:const InputDecoration(labelText:'الاسم *')),TextField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'رقم الهاتف')),TextField(controller:note,decoration:const InputDecoration(labelText:'ملاحظات'))]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حفظ'))]));
+    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(suppliers?'إضافة مورد':'إضافة عميل'),content:Column(mainAxisSize:MainAxisSize.min,children:[_VoiceTextField(controller:name,autofocus:true,label:'الاسم *'),_VoiceTextField(controller:phone,label:'رقم الهاتف',keyboardType:TextInputType.phone),_VoiceTextField(controller:note,label:'ملاحظات')]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حفظ'))]));
     if(ok==true&&name.text.trim().isNotEmpty){await LocalDatabase.instance.addContact(table,name.text,phone.text,note.text);widget.onChanged();} name.dispose();phone.dispose();note.dispose();
   }
   Future<void> addProduct() async {
     final name=TextEditingController(),sku=TextEditingController(),qty=TextEditingController(text:'0'),cost=TextEditingController(text:'0'),sale=TextEditingController(text:'0');
-    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('إضافة صنف'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:name,decoration:const InputDecoration(labelText:'اسم الصنف *')),TextField(controller:sku,decoration:const InputDecoration(labelText:'رمز الصنف')),TextField(controller:qty,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'الكمية')),TextField(controller:cost,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'سعر التكلفة')),TextField(controller:sale,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'سعر البيع'))])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حفظ'))]));
+    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('إضافة صنف'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[_VoiceTextField(controller:name,label:'اسم الصنف *'),_VoiceTextField(controller:sku,label:'رمز الصنف'),TextField(controller:qty,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'الكمية')),TextField(controller:cost,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'سعر التكلفة')),TextField(controller:sale,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'سعر البيع'))])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حفظ'))]));
     if(ok==true&&name.text.trim().isNotEmpty){await LocalDatabase.instance.addProduct(name.text,sku.text,double.tryParse(qty.text)??0,double.tryParse(cost.text)??0,double.tryParse(sale.text)??0);widget.onChanged();} name.dispose();sku.dispose();qty.dispose();cost.dispose();sale.dispose();
   }
   Future<void> addEntry() async {
     final party=TextEditingController(),amount=TextEditingController(),note=TextEditingController(); String type='sale',currency='YER';
     final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,setD)=>AlertDialog(title:const Text('تسجيل عملية مالية'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
       DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'نوع العملية'),items:const [DropdownMenuItem(value:'sale',child:Text('مبيعات')),DropdownMenuItem(value:'purchase',child:Text('مشتريات')),DropdownMenuItem(value:'receipt',child:Text('قبض')),DropdownMenuItem(value:'payment',child:Text('دفع'))],onChanged:(v)=>setD(()=>type=v??'sale')),
-      TextField(controller:party,decoration:const InputDecoration(labelText:'اسم العميل أو المورد')),TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'المبلغ *')),
-      DropdownButtonFormField<String>(value:currency,decoration:const InputDecoration(labelText:'العملة'),items:const [DropdownMenuItem(value:'YER',child:Text('ريال يمني')),DropdownMenuItem(value:'SAR',child:Text('ريال سعودي')),DropdownMenuItem(value:'USD',child:Text('دولار أمريكي')),DropdownMenuItem(value:'EUR',child:Text('يورو'))],onChanged:(v)=>setD(()=>currency=v??'YER')),TextField(controller:note,decoration:const InputDecoration(labelText:'البيان أو الملاحظات'))])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حفظ العملية'))])));
+      _VoiceTextField(controller:party,label:'اسم العميل أو المورد'),TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'المبلغ *')),
+      DropdownButtonFormField<String>(value:currency,decoration:const InputDecoration(labelText:'العملة'),items:const [DropdownMenuItem(value:'YER',child:Text('ريال يمني')),DropdownMenuItem(value:'SAR',child:Text('ريال سعودي')),DropdownMenuItem(value:'USD',child:Text('دولار أمريكي')),DropdownMenuItem(value:'EUR',child:Text('يورو'))],onChanged:(v)=>setD(()=>currency=v??'YER')),_VoiceTextField(controller:note,label:'البيان أو الملاحظات')])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حفظ العملية'))])));
     final value=double.tryParse(amount.text);
     if(ok==true&&value!=null&&value>0){await LocalDatabase.instance.addEntry(type,party.text,value,currency,note.text);widget.onChanged();}else if(ok==true&&mounted){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أدخل مبلغاً صحيحاً أكبر من صفر')));} party.dispose();amount.dispose();note.dispose();
   }
@@ -110,6 +112,27 @@ class _ModuleScreenState extends State<ModuleScreen> {
     if(yes==true){await LocalDatabase.instance.deleteRow(table,id);widget.onChanged();}
   }
 }
+class _VoiceTextField extends StatefulWidget {
+  const _VoiceTextField({required this.controller,required this.label,this.autofocus=false,this.keyboardType});
+  final TextEditingController controller; final String label; final bool autofocus; final TextInputType? keyboardType;
+  @override State<_VoiceTextField> createState()=>_VoiceTextFieldState();
+}
+class _VoiceTextFieldState extends State<_VoiceTextField> {
+  static final stt.SpeechToText _speech=stt.SpeechToText();
+  static bool _initialized=false;
+  bool _listening=false;
+  Future<void> _toggleVoice() async {
+    if(_listening){await _speech.stop();if(mounted)setState(()=>_listening=false);return;}
+    try {
+      if(!_initialized){_initialized=await _speech.initialize(onStatus:(status){if(status=='done'||status=='notListening'){if(mounted)setState(()=>_listening=false);}},onError:(error){if(mounted){setState(()=>_listening=false);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر تحليل الصوت: ${error.errorMsg}')));}});}
+      if(!_initialized){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('خدمة التعرف على الصوت غير متاحة. تحقق من خدمة Google واللغة العربية في الجهاز.')));return;}
+      if(mounted)setState(()=>_listening=true);
+      await _speech.listen(localeId:'ar-SA',listenFor:const Duration(seconds:30),pauseFor:const Duration(seconds:3),onResult:(result){widget.controller.value=TextEditingValue(text:result.recognizedWords,selection:TextSelection.collapsed(offset:result.recognizedWords.length));});
+    } catch (_) {if(mounted){setState(()=>_listening=false);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لم يبدأ التعرف على الصوت. يمكنك إدخال البيانات يدوياً.')));}}
+  }
+  @override Widget build(BuildContext context)=>TextField(controller:widget.controller,autofocus:widget.autofocus,keyboardType:widget.keyboardType,decoration:InputDecoration(labelText:widget.label,suffixIcon:IconButton(tooltip:_listening?'إيقاف الإدخال الصوتي':'إدخال بالصوت',onPressed:_toggleVoice,icon:Icon(_listening?Icons.stop_circle_outlined:Icons.mic_none,color:_listening?Colors.red:AppTheme.emerald))));
+}
+
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('الإعدادات')),body:ListView(padding:const EdgeInsets.all(16),children:[
