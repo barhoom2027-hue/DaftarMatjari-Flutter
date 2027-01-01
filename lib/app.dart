@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/services.dart';
+import 'services/ai_parser_service.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'core/theme/app_theme.dart';
 import 'data/local_database.dart';
@@ -86,8 +87,9 @@ class _ModuleScreenState extends State<ModuleScreen> {
     if(ok==true&&name.text.trim().isNotEmpty){await LocalDatabase.instance.addProduct(name.text,sku.text,double.tryParse(qty.text)??0,double.tryParse(cost.text)??0,double.tryParse(sale.text)??0);widget.onChanged();} name.dispose();sku.dispose();qty.dispose();cost.dispose();sale.dispose();
   }
   Future<void> addEntry() async {
-    final party=TextEditingController(),amount=TextEditingController(),note=TextEditingController(); String type='sale',currency='YER';
+    final party=TextEditingController(),amount=TextEditingController(),note=TextEditingController(); String type='sale',currency='YER'; bool analyzing=false;
     final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,setD)=>AlertDialog(title:const Text('تسجيل عملية مالية'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+      Align(alignment:Alignment.centerRight,child:FilledButton.tonalIcon(onPressed:analyzing?null:() async {final spoken=note.text.trim();if(spoken.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اكتب أو أمْلِ وصف العملية أولاً في خانة البيان')));return;}setD(()=>analyzing=true);try{final parsed=await AiParserService.parse(spoken);party.text=parsed.party;amount.text=parsed.amount?.toString()??'';type=parsed.operationType;currency=parsed.currency;setD((){});}catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر التحليل: $e')));}finally{setD(()=>analyzing=false);}},icon:analyzing?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.auto_awesome),label:Text(analyzing?'جارٍ التحليل...':'حلّل البيان بالذكاء الاصطناعي'))),
       DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'نوع العملية'),items:const [DropdownMenuItem(value:'sale',child:Text('مبيعات')),DropdownMenuItem(value:'purchase',child:Text('مشتريات')),DropdownMenuItem(value:'receipt',child:Text('قبض')),DropdownMenuItem(value:'payment',child:Text('دفع'))],onChanged:(v)=>setD(()=>type=v??'sale')),
       _VoiceTextField(controller:party,label:'اسم العميل أو المورد'),_VoiceTextField(controller:amount,label:'المبلغ *',keyboardType:const TextInputType.numberWithOptions(decimal:true)),
       DropdownButtonFormField<String>(value:currency,decoration:const InputDecoration(labelText:'العملة'),items:const [DropdownMenuItem(value:'YER',child:Text('ريال يمني')),DropdownMenuItem(value:'SAR',child:Text('ريال سعودي')),DropdownMenuItem(value:'USD',child:Text('دولار أمريكي')),DropdownMenuItem(value:'EUR',child:Text('يورو'))],onChanged:(v)=>setD(()=>currency=v??'YER')),_VoiceTextField(controller:note,label:'البيان أو الملاحظات')])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حفظ العملية'))])));
