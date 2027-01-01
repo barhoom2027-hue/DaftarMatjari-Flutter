@@ -1,0 +1,19 @@
+# Flutter and Dart
+.dart_tool/
+.packages
+.pub/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+.metadata
+*.iml
+.idea/
+.vscode/
+# Android and iOS local files
+/android/local.properties
+/android/**/key.properties
+/ios/Pods/
+# Secrets
+.env
+.env.*
+!.env.example
